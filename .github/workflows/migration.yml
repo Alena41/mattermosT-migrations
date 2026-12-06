@@ -57,9 +57,14 @@ jobs:
         if: steps.check_status.outputs.already_migrated == 'false'
         run: |
           echo "🔄 Migrating MySQL -> PostgreSQL..."
-          # Используем сеть и имена контейнеров из legacy и prod
+          
+          # Выводим текущую директорию для отладки
+          echo "Current directory: $(pwd)"
+          ls -la pgloader/
+          
+          # Используем $(pwd) для правильного монтирования папки pgloader
           docker run --rm --network=mattermost_network \
-            -v "$GITHUB_WORKSPACE/pgloader:/sql/" \
+            -v "$(pwd)/pgloader:/sql" \
             mattermost/mattermost-pgloader:latest pgloader \
             --with "include drop" \
             --before /sql/before.sql \
