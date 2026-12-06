@@ -49,18 +49,36 @@ jobs:
       - name: Start Target PostgreSQL
         if: steps.check_status.outputs.already_migrated == 'false'
         run: |
+          # Принудительно создаем сеть, если её нет (чтобы pgloader точно её нашел)
+          docker network create mattermost_network 2>/dev/null || true
+          
+          # Запускаем контейнер
           docker compose -f ${COMPOSE_FILE} up -d db-postgres
-          echo "⏳ Waiting for PostgreSQL..."
-          sleep 10
+          
+          echo "⏳ Waiting for PostgreSQL to be ready..."
+          
+          # Ждем до 60 секунд (30 попыток по 2 секунды)
+          for i in $(seq 1 30); do
+            # Проверяем, что контейнер работает и отвечает на пинг
+            if docker exec mattermost-postgres pg_isready -U mmuser -d mattermost >/dev/null 2>&1; then
+              echo "✅ PostgreSQL is ready!"
+              break
+            fi
+            echo "Waiting for Postgres... ($i/30)"
+            sleep 2
+          done
+          
+          # Финальная проверка, что он точно в сети
+          if ! docker network inspect mattermost_network | grep -q "mattermost-postgres"; then
+            echo "❌ Error: mattermost-postgres is not in mattermost_network!"
+            docker compose -f ${COMPOSE_FILE} logs db-postgres
+            exit 1
+          fi
 
       - name: Run pgloader (With Schema Drop for Idempotency)
         if: steps.check_status.outputs.already_migrated == 'false'
         run: |
           echo "🔄 Migrating MySQL -> PostgreSQL..."
-          
-          # Выводим текущую директорию для отладки
-          echo "Current directory: $(pwd)"
-          ls -la pgloader/
           
           # Используем $(pwd) для правильного монтирования папки pgloader
           docker run --rm --network=mattermost_network \
