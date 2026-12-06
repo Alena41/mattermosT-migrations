@@ -7,7 +7,7 @@ on:
 
 env:
   COMPOSE_FILE: docker-compose.prod.yml
-  FLAG_FILE: $HOME/.mattermost_migration_completed
+  FLAG_FILE: /home/allien/.mattermost_migration_completed
 
 jobs:
   migrate-and-deploy:
@@ -49,7 +49,7 @@ jobs:
       - name: Start Target PostgreSQL
         if: steps.check_status.outputs.already_migrated == 'false'
         run: |
-          # Принудительно создаем сеть, если её нет (чтобы pgloader точно её нашел)
+          # Принудительно создаем сеть, если её нет
           docker network create mattermost_network 2>/dev/null || true
           
           # Запускаем контейнер
@@ -59,7 +59,6 @@ jobs:
           
           # Ждем до 60 секунд (30 попыток по 2 секунды)
           for i in $(seq 1 30); do
-            # Проверяем, что контейнер работает и отвечает на пинг
             if docker exec mattermost-postgres pg_isready -U mmuser -d mattermost >/dev/null 2>&1; then
               echo "✅ PostgreSQL is ready!"
               break
@@ -80,7 +79,6 @@ jobs:
         run: |
           echo "🔄 Migrating MySQL -> PostgreSQL..."
           
-          # Используем $(pwd) для правильного монтирования папки pgloader
           docker run --rm --network=mattermost_network \
             -v "$(pwd)/pgloader:/sql" \
             mattermost/mattermost-pgloader:latest pgloader \
