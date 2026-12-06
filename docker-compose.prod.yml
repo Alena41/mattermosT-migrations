@@ -17,8 +17,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
-    # Убрали restart, чтобы Docker Compose не убивал базу
-    # restart: unless-stopped
+    restart: always  # <-- ИЗМЕНЕНИЕ: Теперь база будет перезапускаться, если упадет
 
   mattermost:
     image: mattermost/mattermost-team-edition:12.0.1
@@ -38,7 +37,7 @@ services:
     depends_on:
       db-postgres:
         condition: service_healthy
-    restart: unless-stopped
+    restart: always
 
 networks:
   mattermost_network:
