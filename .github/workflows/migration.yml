@@ -55,22 +55,21 @@ jobs:
           # Запускаем контейнер
           docker compose -f ${COMPOSE_FILE} up -d db-postgres
           
-          echo "⏳ Waiting for PostgreSQL to be ready and database to be created..."
+          echo "⏳ Waiting for PostgreSQL to be ready..."
           
-          # Ждем до 120 секунд (60 попыток по 2 секунды)
-          for i in $(seq 1 60); do
-            # Проверяем, существует ли база 'mattermost' в списке баз
-            if docker exec mattermost-postgres psql -U mmuser -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='mattermost'" 2>/dev/null | grep -q 1; then
-              echo "✅ Database 'mattermost' exists!"
+          # Ждем до 60 секунд (30 попыток по 2 секунды)
+          for i in $(seq 1 30); do
+            if docker exec mattermost-postgres pg_isready -U mmuser -d mattermost >/dev/null 2>&1; then
+              echo "✅ PostgreSQL is ready!"
               break
             fi
-            echo "Waiting for database creation... ($i/60)"
+            echo "Waiting for Postgres... ($i/30)"
             sleep 2
           done
           
-          # Финальная проверка, что мы можем подключиться к базе
-          if ! docker exec mattermost-postgres psql -U mmuser -d mattermost -c '\q' >/dev/null 2>&1; then
-            echo "❌ Error: Database 'mattermost' still does not exist!"
+          # Финальная проверка, что он точно в сети
+          if ! docker network inspect mattermost_network | grep -q "mattermost-postgres"; then
+            echo "❌ Error: mattermost-postgres is not in mattermost_network!"
             docker compose -f ${COMPOSE_FILE} logs db-postgres
             exit 1
           fi
@@ -79,6 +78,7 @@ jobs:
         if: steps.check_status.outputs.already_migrated == 'false'
         run: |
           echo "🔄 Migrating MySQL -> PostgreSQL..."
+          
           docker run --rm --network=mattermost_network \
             -v "$(pwd)/pgloader:/sql" \
             mattermost/mattermost-pgloader:latest pgloader \
