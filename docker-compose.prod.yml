@@ -6,7 +6,7 @@ services:
     container_name: mattermost-postgres
     environment:
       - POSTGRES_USER=mmuser
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_PASSWORD=SuperSecretPass123
       - POSTGRES_DB=mattermost
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -26,8 +26,7 @@ services:
       - "8065:8065"
     environment:
       - MM_SQLSETTINGS_DRIVERNAME=postgres
-      # Тут тоже могла быть переменная, но пароль не совпадал с базой
-      - MM_SQLSETTINGS_DATASOURCE=postgres://mmuser:${POSTGRES_PASSWORD}@mattermost-postgres:5432/mattermost?sslmode=disable
+      - MM_SQLSETTINGS_DATASOURCE=postgres://mmuser:SuperSecretPass123@mattermost-postgres:5432/mattermost?sslmode=disable
       - MM_SERVICESETTINGS_SITEURL=http://localhost:8065
       - MM_TEAMSSETTINGS_ENABLEOPENSERVER=false
     volumes:
