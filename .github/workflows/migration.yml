@@ -49,10 +49,17 @@ jobs:
       - name: Start Target PostgreSQL
         if: steps.check_status.outputs.already_migrated == 'false'
         run: |
+          # Принудительно создаем сеть, если её нет
           docker network create mattermost_network 2>/dev/null || true
+          
+          # Запускаем контейнер
           docker compose -f ${COMPOSE_FILE} up -d db-postgres
+          
           echo "⏳ Waiting for PostgreSQL to be ready..."
+          
+          # Ждем до 60 секунд (30 попыток по 2 секунды)
           for i in $(seq 1 30); do
+            # Проверяем, что контейнер работает и отвечает на пинг
             if docker exec mattermost-postgres pg_isready -U mmuser -d mattermost >/dev/null 2>&1; then
               echo "✅ PostgreSQL is ready!"
               break
@@ -60,8 +67,14 @@ jobs:
             echo "Waiting for Postgres... ($i/30)"
             sleep 2
           done
-          if ! docker network inspect mattermost_network | grep -q "mattermost-postgres"; then
-            echo "❌ Error: mattermost-postgres is not in mattermost_network!"
+          
+          # Финальная проверка, что база данных существует
+          echo "🔍 Checking if database 'mattermost' exists..."
+          if docker exec mattermost-postgres psql -U mmuser -d mattermost -c '\q' >/dev/null 2>&1; then
+            echo "✅ Database 'mattermost' exists and is accessible."
+          else
+            echo "❌ Error: Database 'mattermost' does not exist or is not accessible!"
+            echo "--- PostgreSQL Logs ---"
             docker compose -f ${COMPOSE_FILE} logs db-postgres
             exit 1
           fi
